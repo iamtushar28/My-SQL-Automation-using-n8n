@@ -1,0 +1,406 @@
+{
+  "name": "Mysql Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b2af5b70-daa3-45d4-9f3f-a35b437aa68c",
+              "name": "prompt",
+              "value": "={{ $json.userPrompt }}",
+              "type": "string"
+            },
+            {
+              "id": "61cf44cd-cf5c-4821-9e5e-2e784ca52a56",
+              "name": "schema",
+              "value": "{   \"Address\": [     \"AddressID\",     \"CustomerID\",     \"HouseNo\",     \"Street_Block\",     \"Area\",     \"City\",     \"Province\",     \"PostalCode\",     \"Country\"   ],   \"Cart\": [     \"CartID\",     \"CustomerID\",     \"CreatedAt\",     \"UpdatedAt\"   ],   \"CartItem\": [     \"CartItemID\",     \"CartID\",     \"ProductID\",     \"Quantity\"   ],   \"Category\": [     \"CategoryID\",     \"CategoryName\",     \"Description\"   ],   \"Customer\": [     \"CustomerID\",     \"Name\",     \"Email\",     \"Password\",     \"PhoneNumber\",     \"DateRegistered\"   ],   \"Order\": [     \"OrderID\",     \"CustomerID\",     \"OrderDate\",     \"TotalAmount\",     \"OrderStatus\"   ],   \"OrderItem\": [     \"OrderItemID\",     \"OrderID\",     \"ProductID\",     \"Quantity\",     \"PriceAtPurchase\"   ],   \"Payment\": [     \"PaymentID\",     \"OrderID\",     \"CustomerID\",     \"PaymentDate\",     \"PaymentMethod\",     \"Amount\",     \"PaymentStatus\"   ],   \"Product\": [     \"ProductID\",     \"Name\",     \"Description\",     \"Price\",     \"Brand\",     \"Quantity\",     \"CategoryID\"   ],   \"Shipping\": [     \"ShippingID\",     \"OrderID\",     \"AddressID\",     \"ShippingDate\",     \"DeliveryDate\",     \"ShippingStatus\",     \"ShippingMethod\"   ] }",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        -16
+      ],
+      "id": "00864e85-cd0b-4c2d-89fc-2cd832d03771",
+      "name": "set schema+prompt"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        96
+      ],
+      "id": "03260ed0-56be-4564-99ba-525dc7d71061",
+      "name": "Receive Telegram Message",
+      "webhookId": "88c74b54-fa49-4358-a049-2120fe88a184",
+      "credentials": {
+        "telegramApi": {
+          "id": "dijILi2UQ3GqPjQg",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemma-3n-e4b-it",
+          "mode": "list",
+          "cachedResultName": "models/gemma-3n-e4b-it"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Classify the user message and return ONLY this JSON:\n\n{\n \"type\": \"query\" or \"chitchat\" or \"blocked\",\n \"reply\": \"assistant reply\",\n \"userprompt\": \"{{ $json.message.text }}\"\n}\n\nRules:\n- \"query\" → SELECT-style data questions. Set reply to \"\".\n- \"chitchat\" → greetings or casual talk. Give a friendly reply.\n- \"blocked\" → INSERT, UPDATE, DELETE, DROP, TRUNCATE, ALTER, CREATE. \n               Reply: \"I can only help with SELECT queries.\"\n- Do NOT modify the userprompt.\n- No markdown, no backticks.\n\nUser message: \"{{ $json.message.text }}\"\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        96
+      ],
+      "id": "053f43ec-142f-44ef-91d8-b6d94e73db5e",
+      "name": "AI Intent Classifier",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YerjNH5ZM9PZmNQ2",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get raw AI output\nlet raw = $input.first().json.content.parts[0].text;\n\n// Remove code fences like ```json or ```\nraw = raw.replace(/```json|```/g, \"\").trim();\n\n// Parse clean JSON\nconst parsed = JSON.parse(raw);\n\n// Return classification + original user prompt\nreturn {\n  type: parsed.type,\n  reply: parsed.reply,\n  userPrompt: parsed.userprompt\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        96
+      ],
+      "id": "a11fb808-b885-43a7-9f7b-8bc09b11741e",
+      "name": "Determine Query or Chat Mode"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "a9bcbcfd-7924-4621-96af-bbadbd161ed9",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "query",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -272,
+        96
+      ],
+      "id": "f1cf5eaf-8b4a-4314-a835-fdbbb6faa359",
+      "name": "Is SQL Needed?"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemma-3n-e4b-it",
+          "mode": "list",
+          "cachedResultName": "models/gemma-3n-e4b-it"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Output ONLY a raw SQL query (no markdown, no code fences, no explanations).\n\nUse ONLY tables/columns from this schema: {{ $json.schema }}\n\nIf the request requires update, insert, delete, drop, truncate, alter, reply: I can only generate SELECT queries.\n\nUser request: {{ $json.prompt }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "38b7b818-b1c6-496d-9e30-df311db13389",
+      "name": "AI SQL Query Generator",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YerjNH5ZM9PZmNQ2",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.content.parts[0].text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        496,
+        -16
+      ],
+      "id": "a0f447cb-647b-4f04-8aae-0e9b001c6b47",
+      "name": "Run SQL Query",
+      "credentials": {
+        "mySql": {
+          "id": "Bj6bo3KYNFn9HofC",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((i) => i.json);\n\n// Convert each row object into a readable string\nconst normalized = rows.map((row) =>\n  Object.entries(row)\n    .map(([key, value]) => `${key}: ${value}`)\n    .join(\", \"),\n);\n\nreturn [\n  {\n    json: {\n      userMessage: $(\"Receive Telegram Message\").first().json.message.text,\n      chatId: $(\"Receive Telegram Message\").first().json.message.chat.id,\n      queryResult: normalized,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -16
+      ],
+      "id": "d36577d5-8e9e-4d19-9935-39059ea114c0",
+      "name": "Format Query Result"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemma-3n-e4b-it",
+          "mode": "list",
+          "cachedResultName": "models/gemma-3n-e4b-it"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a helpful assistant.\n\nInput:\n\nUser message: {{ $json.userMessage }}\n\nQuery result: {{ $json.queryResult }}\n\nTasks:\n\nUnderstand the user's request.\n\nExplain the result in clear, friendly plain text.\n\nIf no results, say so politely.\n\nIf multiple rows, summarize them clearly.\n\nDo not show SQL or technical details.\n\nUse plain text only. No Markdown, no HTML, no bullets, no emojis.\n\nWrite the best possible reply."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        912,
+        -16
+      ],
+      "id": "fa0a7260-8143-4cc6-b878-8fe8f1a0e250",
+      "name": "AI Result Explainer",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YerjNH5ZM9PZmNQ2",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Format Query Result').item.json.chatId }}",
+        "text": "={{ $json.content.parts[0].text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1232,
+        -16
+      ],
+      "id": "012b5052-a00d-43f6-ab87-d7850fc57d87",
+      "name": "Send Final Answer to User",
+      "webhookId": "c214439c-9c58-4dc0-bcd3-121b962e17a8",
+      "credentials": {
+        "telegramApi": {
+          "id": "dijILi2UQ3GqPjQg",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Receive Telegram Message').item.json.message.chat.id }}",
+        "text": "={{ $json.reply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        224
+      ],
+      "id": "bac4178e-8db4-40fd-9cc3-e7b6f6e98b61",
+      "name": "Reply to User (Chat Response)",
+      "webhookId": "c214439c-9c58-4dc0-bcd3-121b962e17a8",
+      "credentials": {
+        "telegramApi": {
+          "id": "dijILi2UQ3GqPjQg",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "set schema+prompt": {
+      "main": [
+        [
+          {
+            "node": "AI SQL Query Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "AI Intent Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Intent Classifier": {
+      "main": [
+        [
+          {
+            "node": "Determine Query or Chat Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Determine Query or Chat Mode": {
+      "main": [
+        [
+          {
+            "node": "Is SQL Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is SQL Needed?": {
+      "main": [
+        [
+          {
+            "node": "set schema+prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to User (Chat Response)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI SQL Query Generator": {
+      "main": [
+        [
+          {
+            "node": "Run SQL Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run SQL Query": {
+      "main": [
+        [
+          {
+            "node": "Format Query Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Query Result": {
+      "main": [
+        [
+          {
+            "node": "AI Result Explainer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Result Explainer": {
+      "main": [
+        [
+          {
+            "node": "Send Final Answer to User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "o8CFS0mFiy6DB7Vm"
+  },
+  "versionId": "d4308854-34ff-401a-b687-4f758210be17",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e59cce25d0b7ecb1fa1818e7b577ea0be4d51b53127025347fbcf6d5878bd20"
+  },
+  "id": "o8CFS0mFiy6DB7Vm",
+  "tags": []
+}
